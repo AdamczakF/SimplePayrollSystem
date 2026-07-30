@@ -1,7 +1,5 @@
 package PayrollSystem;
 
-import java.util.ArrayList;
-
 public abstract class Employee {
     private String firstName;
     private String lastName;
@@ -100,15 +98,7 @@ public abstract class Employee {
         if(id > 0 && id < Integer.MAX_VALUE)
         {
             boolean isUnique = true;
-            ArrayList<Employee> employees = reader.getEmployees();
-            for(int index = 0; index < employees.size() && isUnique; index++)
-            {
-                if(employees.get(index).getIdNumber() == id)
-                {
-                    isUnique = false;
-                }
-            }
-            if(isUnique)
+            if(!reader.getEmployees().containsKey(id))
             {
                 this.idNumber = id;
             }

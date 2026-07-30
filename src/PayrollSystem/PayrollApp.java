@@ -11,6 +11,7 @@ public class PayrollApp {
     public static final String INVALID_INPUT_ERROR = Visuals.RED + "Invalid Input: %s" + Visuals.RESET;
     public static final String CONFIRM_EMPLOYEE_UPDATE = "Confirm details correct? (" +Visuals.GREEN + "yes" + Visuals.RESET + "/" + Visuals.RED + "no" + Visuals.RESET + ")";
     public static final String ACTION_CANCELLED = Visuals.YELLOW + "Action cancelled." + Visuals.ITALIC + Visuals.BOLD + " %s" + Visuals.RESET;
+    public static boolean isAdminAuthenticated = false;
 
     //helper methods
     //Loads employee data from a user-specified file to the passed EmployeeReader object.
@@ -336,7 +337,7 @@ public class PayrollApp {
                 case 2 -> new CommissionPayEmployee(firstName, lastName, age, id, 0, employeeReader);
                 default -> throw new IllegalArgumentException("Please enter a number corresponding to an employee type. Exiting function...");
             };
-            employeeReader.getEmployees().add(employee);
+            employeeReader.getEmployees().put(employee.getIdNumber(), employee);
             System.out.println(Visuals.GREEN + "Successfully created employee!" + Visuals.RESET);
             Thread.sleep(750);
             System.out.println(employee);
@@ -359,105 +360,11 @@ public class PayrollApp {
 
         while(!exit)
         {
-            System.out.println("""
-                    
-                    Choose an action:
-                    1: Load employees from file
-                    2: Search for an employee by ID
-                    3: Pay an employee
-                    4: Change an employee's details
-                    5: Create a new employee
-                    6: Save changes
-                    
-                    Type "exit" to exit the program""");
+            exit = mainMenu(userInput, employeeReader, employeeWriter);
 
-            if(userInput.hasNextInt())
-            {
-                int choice = userInput.nextInt();
-
-                switch(choice)
-                {
-                    case 1:
-                    {
-                        try
-                        {
-                            handleLoadEmployees(userInput, employeeReader);
-                            Thread.sleep(2000);
-                        }
-                        catch(Exception e)
-                        {
-                            System.out.println(Visuals.RED + "Error: " + COULD_NOT_RUN_FUNCTION_ERROR + Visuals.ITALIC + e.getMessage() + Visuals.RESET);
-                        }
-                    }
-                    break;
-                    case 2:
-                    {
-                        try
-                        {
-                            handleEmployeeSearch(userInput, employeeReader);
-                        }
-                        catch(Exception e)
-                        {
-                            System.out.println(Visuals.RED + "Error: " + COULD_NOT_RUN_FUNCTION_ERROR + Visuals.ITALIC + e.getMessage() + Visuals.RESET);
-                        }
-                    }
-                    break;
-                    case 3:
-                    {
-                        try
-                        {
-                            handlePayEmployee(userInput, employeeReader);
-                        }
-                        catch(Exception e)
-                        {
-                            System.out.println(Visuals.RED + "Error: " + COULD_NOT_RUN_FUNCTION_ERROR + Visuals.ITALIC + e.getMessage() + Visuals.RESET);
-                            System.out.println(Visuals.ITALIC + Visuals.BOLD + "Employee has not been paid" + Visuals.RESET);
-                        }
-                    }
-                    break;
-                    case 4:
-                    {
-                        try
-                        {
-                            handleAlterEmployee(userInput, employeeReader, employeeWriter);
-                        }
-                        catch(Exception e)
-                        {
-                            System.out.println(Visuals.RED + "Error: " + COULD_NOT_RUN_FUNCTION_ERROR + Visuals.ITALIC + e.getMessage() + Visuals.RESET);
-                        }
-                    }
-                    break;
-                    case 5:
-                    {
-                        try
-                        {
-                            handleCreateEmployee(userInput, employeeReader);
-                        }
-                        catch(Exception e)
-                        {
-                            System.out.println(Visuals.RED + "Error: " + COULD_NOT_RUN_FUNCTION_ERROR + Visuals.ITALIC + e.getMessage() + Visuals.RESET);
-                        }
-                    }
-                    break;
-                    case 6:
-                    {
-                        try
-                        {
-                            employeeWriter.writeEmployees(employeeReader);
-                        }
-                        catch(Exception e)
-                        {
-                            System.out.println(Visuals.RED + "Error: " + COULD_NOT_RUN_FUNCTION_ERROR + Visuals.ITALIC + e.getMessage() + Visuals.RESET);
-                        }
-                    }
-                    break;
-                    default:
-                    {
-                        System.out.printf(INVALID_INPUT_ERROR, "Action not recognised. Please select an action from the list");
-                    }
-                }
-            }
-            else if(userInput.next().equals("exit"))
+            //Ask to save changes before exiting - NEEDS TO BE IMPROVED
+            /*
+            if(userInput.next().equals("exit"))
             {
                 try {
                     System.out.println("Save changes? (" + Visuals.GREEN + "yes" + Visuals.RESET + "/" + Visuals.RED + "no" + Visuals.RESET + "/" + Visuals.YELLOW + "cancel" + Visuals.RESET + ")");
@@ -478,6 +385,151 @@ public class PayrollApp {
             {
                 System.out.printf(INVALID_INPUT_ERROR, "Please enter a number corresponding to an action or type 'exit' to exit.");
 
+            }
+             */
+        }
+    }
+
+    public static boolean mainMenu(Scanner userInput, EmployeeReader employeeReader, EmployeeWriter employeeWriter)
+    {
+        System.out.println("""
+                    
+                    Choose an action:
+                    1: Normal Operation
+                    2: Analytics
+                    3: Admin Mode
+                    4: Developer Mode
+                    
+                    Type "exit" to exit the program""");
+        String userChoice = userInput.next().trim();
+        switch(userChoice) {
+            case "1" : normalOperation(userInput, employeeReader, employeeWriter);
+            break;
+            case "3" : adminMode(userInput, employeeReader, employeeWriter);
+            break;
+            case "exit" : return true;
+            default: System.out.printf(INVALID_INPUT_ERROR, "Please enter a number corresponding to an action or type 'exit' to exit.");
+        }
+        return false;
+    }
+
+    public static void normalOperation(Scanner userInput, EmployeeReader employeeReader, EmployeeWriter employeeWriter)
+    {
+        boolean prevMenu = false;
+
+        while(!prevMenu) {
+            System.out.println("""
+                    
+                    Choose an action:
+                    1: Load employees from file
+                    2: Search for an employee by ID
+                    3: Pay an employee
+                    4: Save changes
+                    0: Return to previous menu""");
+            String userChoice = userInput.next().trim();
+            switch (userChoice) {
+                case "1": {
+                    try {
+                        handleLoadEmployees(userInput, employeeReader);
+                        Thread.sleep(2000);
+                    } catch (Exception e) {
+                        System.out.println(Visuals.RED + "Error: " + COULD_NOT_RUN_FUNCTION_ERROR + Visuals.ITALIC + e.getMessage() + Visuals.RESET);
+                    }
+                }
+                break;
+                case "2": {
+                    try {
+                        handleEmployeeSearch(userInput, employeeReader);
+                    } catch (Exception e) {
+                        System.out.println(Visuals.RED + "Error: " + COULD_NOT_RUN_FUNCTION_ERROR + Visuals.ITALIC + e.getMessage() + Visuals.RESET);
+                    }
+                }
+                break;
+                case "3": {
+                    try {
+                        handlePayEmployee(userInput, employeeReader);
+                    } catch (Exception e) {
+                        System.out.println(Visuals.RED + "Error: " + COULD_NOT_RUN_FUNCTION_ERROR + Visuals.ITALIC + e.getMessage() + Visuals.RESET);
+                        System.out.println(Visuals.ITALIC + Visuals.BOLD + "Employee has not been paid" + Visuals.RESET);
+                    }
+                }
+                break;
+                case "4": {
+                    try {
+                        employeeWriter.writeEmployees(employeeReader);
+                    } catch (Exception e) {
+                        System.out.println(Visuals.RED + "Error: " + COULD_NOT_RUN_FUNCTION_ERROR + Visuals.ITALIC + e.getMessage() + Visuals.RESET);
+                    }
+                }
+                break;
+                case "0": {
+                    prevMenu = true;
+                }
+                break;
+                default: {
+                    System.out.printf(INVALID_INPUT_ERROR, "Action not recognised. Please select an action from the list");
+                }
+            }
+
+        }
+    }
+
+    public static void adminMode(Scanner userInput, EmployeeReader employeeReader, EmployeeWriter employeeWriter) {
+        if (!isAdminAuthenticated) {
+            System.out.println("Enter admin password");
+            String adminPassword = userInput.next().trim();
+            if (adminPassword.equals("admin123")) {
+                System.out.println(Visuals.GREEN + "Admin access granted." + Visuals.RESET);
+                isAdminAuthenticated = true;
+            }
+            if (isAdminAuthenticated) {
+                boolean prevMenu = false;
+                while (!prevMenu) {
+                    System.out.println("""
+                            
+                            Choose an action:
+                            1: Change an employee's details
+                            2: Create a new employee
+                            3: Save changes
+                            0: Return to previous menu""");
+
+                    String userChoice = userInput.next().trim();
+                    switch (userChoice) {
+                        case "1": {
+                            try {
+                                handleAlterEmployee(userInput, employeeReader, employeeWriter);
+                            } catch (Exception e) {
+                                System.out.println(Visuals.RED + "Error: " + COULD_NOT_RUN_FUNCTION_ERROR + Visuals.ITALIC + e.getMessage() + Visuals.RESET);
+                            }
+                        }
+                        break;
+                        case "2": {
+                            try {
+                                handleCreateEmployee(userInput, employeeReader);
+                            } catch (Exception e) {
+                                System.out.println(Visuals.RED + "Error: " + COULD_NOT_RUN_FUNCTION_ERROR + Visuals.ITALIC + e.getMessage() + Visuals.RESET);
+                            }
+                        }
+                        break;
+                        case "3": {
+                            try {
+                                employeeWriter.writeEmployees(employeeReader);
+                            } catch (Exception e) {
+                                System.out.println(Visuals.RED + "Error: " + COULD_NOT_RUN_FUNCTION_ERROR + Visuals.ITALIC + e.getMessage() + Visuals.RESET);
+                            }
+                        }
+                        break;
+                        case "0": {
+                            prevMenu = true;
+                        }
+                        break;
+                        default: {
+                            System.out.printf(INVALID_INPUT_ERROR, "Action not recognised. Please select an action from the list");
+                        }
+                    }
+                }
+            } else {
+                System.out.println(Visuals.RED + "Credentials incorrect. Exiting..." + Visuals.RESET);
             }
         }
     }

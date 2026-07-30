@@ -1,6 +1,7 @@
 package PayrollSystem;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.io.FileReader;
 import java.io.BufferedReader;
 import java.util.NoSuchElementException;
@@ -8,11 +9,11 @@ import java.util.NoSuchElementException;
 public class EmployeeReader
 {
     public static final String EMPLOYEES_LIST_EMPTY = Visuals.RED + "Cannot perform action because no employee records are loaded. Please load employee records and try again" + Visuals.RESET;
-    private final ArrayList<Employee> employees = new ArrayList<Employee>();
+    private final HashMap<Integer, Employee> employees = new HashMap<Integer, Employee>();
     private final ArrayList<Integer> failedRows = new ArrayList<Integer>();
     private String fileReference;
 
-    public ArrayList<Employee> getEmployees()
+    public HashMap<Integer, Employee> getEmployees()
     {
         return employees;
     }
@@ -69,7 +70,7 @@ public class EmployeeReader
         }
     }
 
-    //Loads a single Employee object into the arrayList. Differentiates between different employee types.
+    //Loads a single Employee object into the hashmap. Differentiates between different employee types.
     private void loadEmployeeObject(String[] data, int row)
     {
         String employeeType = data[0];
@@ -92,7 +93,7 @@ public class EmployeeReader
             }
 
             employee.populateEmployeeFromFile(data, this);
-            employees.add(employee);
+            employees.put(employee.getIdNumber(), employee);
 
         } catch(Exception e)
             {
@@ -106,12 +107,9 @@ public class EmployeeReader
     {
         if(!employees.isEmpty())
         {
-            for(int index = 0; index < employees.size(); index++)
+            if(employees.containsKey(idNumber))
             {
-                if(idNumber == employees.get(index).getIdNumber())
-                {
-                    return employees.get(index);
-                }
+                return employees.get(idNumber);
             }
         }
         else

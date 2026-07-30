@@ -1,6 +1,6 @@
 package PayrollSystem;
 
-import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.NoSuchElementException;
 import java.io.FileWriter;
 import java.io.BufferedWriter;
@@ -10,7 +10,7 @@ public class EmployeeWriter {
     //Takes in an employee reader object, then updates the full employee records to the same file.
     public void writeEmployees(EmployeeReader reader)
     {
-        ArrayList<Employee> employees = reader.getEmployees();
+        HashMap<Integer, Employee> employees = reader.getEmployees();
         if(!employees.isEmpty())
         {
             try
@@ -18,7 +18,7 @@ public class EmployeeWriter {
                 FileWriter fileWriter = new FileWriter(reader.getFileReference());
                 BufferedWriter bufferedWriter = new BufferedWriter(fileWriter);
 
-                for (Employee employee : employees) {
+                for ( Employee employee : employees.values()){
                     bufferedWriter.write(employee.outputFileFormat() + "\r");
                 }
                 bufferedWriter.flush();
@@ -39,16 +39,17 @@ public class EmployeeWriter {
     {
         Employee newEmployee = null;
         int idNumber = employee.getIdNumber();
+        reader.getEmployees().remove(idNumber);
         switch(newType)
         {
             case "BasePayEmployee":
             {
-                newEmployee = new BasePayEmployee(employee.getFirstName(), employee.getLastName(), employee.getAge(), Integer.MAX_VALUE-1, employee.getAccountBalance(), 0, reader);
+                newEmployee = new BasePayEmployee(employee.getFirstName(), employee.getLastName(), employee.getAge(), idNumber, employee.getAccountBalance(), 0, reader);
             }
             break;
             case "CommissionPayEmployee":
             {
-                newEmployee = new CommissionPayEmployee(employee.getFirstName(), employee.getLastName(), employee.getAge(), Integer.MAX_VALUE-1, employee.getAccountBalance(), reader);
+                newEmployee = new CommissionPayEmployee(employee.getFirstName(), employee.getLastName(), employee.getAge(), idNumber, employee.getAccountBalance(), reader);
             }
             break;
             default:
@@ -56,15 +57,7 @@ public class EmployeeWriter {
                 throw new IllegalArgumentException(Visuals.RED + Visuals.ITALIC + "Employee type \""+ newType + "\" is not recognised." + Visuals.RESET);
             }
         }
-        for(int i = 0; i < reader.getEmployees().size(); i++)
-        {
-            if(reader.getEmployees().get(i) == employee)
-            {
-                reader.getEmployees().set(i, newEmployee);
-                break;
-            }
-        }
-        newEmployee.setId(idNumber, reader);
+        reader.getEmployees().put(idNumber, newEmployee);
         return newEmployee;
     }
 
