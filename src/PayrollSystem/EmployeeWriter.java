@@ -67,4 +67,9 @@ public class EmployeeWriter {
         newEmployee.setHourlyRate(hourlyRate);
         return newEmployee;
     }
+
+    public void deleteEmployee(Employee employee, EmployeeReader reader)
+    {
+        reader.getEmployees().remove(employee.getIdNumber());
+    }
 }

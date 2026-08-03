@@ -13,8 +13,7 @@ public class PayrollApp {
     public static final String ACTION_CANCELLED = Visuals.YELLOW + "Action cancelled." + Visuals.ITALIC + Visuals.BOLD + " %s" + Visuals.RESET;
     public static boolean isAdminAuthenticated = false;
 
-    //helper methods
-    //Loads employee data from a user-specified file to the passed EmployeeReader object.
+    //Normal Operation Helper Methods
     private static void handleLoadEmployees(Scanner userInput, EmployeeReader employeeReader)
     {
         System.out.println("Enter the path of the file containing the employee records");
@@ -98,11 +97,11 @@ public class PayrollApp {
                     System.out.println(Visuals.GREEN + "Employee paid successfully" + Visuals.RESET);
                     System.out.println(employee);
                     System.out.println(Visuals.BOLD + Visuals.ITALIC + "\nMake sure you save changes before exiting the program" + Visuals.RESET);
-                    Thread.sleep(2000);
                 }
                 else {
                     System.out.printf(ACTION_CANCELLED, "Employee has not been paid");
                 }
+                Thread.sleep(2000);
             }
             else
             {
@@ -116,6 +115,7 @@ public class PayrollApp {
         }
     }
 
+    //Admin Mode Helper Methods
     private static void handleAlterEmployee(Scanner userInput, EmployeeReader employeeReader, EmployeeWriter employeeWriter) throws InterruptedException
     {
         System.out.println("Enter the ID number of the employee to alter");
@@ -349,31 +349,139 @@ public class PayrollApp {
         }
     }
 
+    public static void handleDeleteEmployee(Scanner userInput, EmployeeReader employeeReader, EmployeeWriter employeeWriter) throws InterruptedException
+    {
+        System.out.println("Enter the ID number of the employee to find");
+        if(userInput.hasNextInt())
+        {
+            int employeeID = userInput.nextInt();
+            Employee employee = employeeReader.searchEmployees(employeeID);
+            if(employee != null)
+            {
+                System.out.println(EMPLOYEE_FOUND_MESSAGE);
+                Thread.sleep(750);
+                System.out.println(employee);
+                System.out.println(Visuals.YELLOW + "\nTHIS EMPLOYEE RECORD WILL BE PERMANENTLY DELETED\n" + Visuals.RESET);
+                System.out.println(CONFIRM_EMPLOYEE_UPDATE);
+                String confirmation = userInput.next().trim();
+                if(confirmation.equals("yes") || confirmation.equals("y"))
+                {
+                    employeeWriter.deleteEmployee(employee, employeeReader);
+                    System.out.println(Employee.SUCCESSFUL_EMPLOYEE_UPDATE_MESSAGE);
+                }
+                else
+                {
+                    System.out.println(Visuals.YELLOW + "Employee details have not been altered" + Visuals.RESET);
+                }
+                Thread.sleep(2000);
+            }
+            else
+            {
+                System.out.println(EMPLOYEE_NOT_FOUND_MESSAGE);
+            }
+        }
+        else
+        {
+            throw new IllegalArgumentException(String.format(INVALID_INPUT_ERROR, "Please enter a number corresponding to an employee's ID number."));
+        }
+    }
+
+    //Analytics Helper Methods
+    public static void handleLoadAnalytics(Scanner userInput)
+    {
+        System.out.println("Enter the path of the file containing the employee records");
+        String filePath = userInput.next();
+        Analytics.loadAnalytics(filePath);
+    }
+
+    public static void handleEmployeeAnalytics(EmployeeReader reader) throws InterruptedException
+    {
+        System.out.println("Computing employee analytics...");
+
+        int countOfEmployees = Analytics.getEmployeeCount();
+        int countOfBasePayEmployees = Analytics.getEmployeeCount(BasePayEmployee.class);
+        int countOfCommissionPayEmployees = Analytics.getEmployeeCount(CommissionPayEmployee.class);
+        BasePayEmployee lowestPaidEmployee = (BasePayEmployee) Analytics.getLowestWageEmployee(reader);
+        BasePayEmployee highestPaidEmployee = (BasePayEmployee) Analytics.getHighestWageEmployee(reader);
+        Thread.sleep(1000);
+        System.out.println("------------------------------------");
+        System.out.printf("Total count of employees: %d\n", countOfEmployees);
+        System.out.printf("Total count of Base Pay Employees: %d (%.2f%%)\n", countOfBasePayEmployees, ((double) countOfBasePayEmployees / (double) countOfEmployees)*100);
+        System.out.printf("Total count of Commission Pay Employees: %d (%.2f%%)\n", countOfCommissionPayEmployees, ((double) countOfCommissionPayEmployees / (double) countOfEmployees)*100);
+        System.out.printf("Lowest hourly wage Paid: %s\n", (lowestPaidEmployee != null ? String.format("€%.2f", lowestPaidEmployee.getHourlyRate()) : Visuals.YELLOW + "Not found" + Visuals.RESET));
+        System.out.printf("Highest hourly wage Paid: %s\n", (highestPaidEmployee != null ? String.format("€%.2f", highestPaidEmployee.getHourlyRate()) : Visuals.YELLOW + "Not found" + Visuals.RESET));
+        System.out.println("\n------------------------------------");
+        Thread.sleep(2000);
+    }
+
+    public static void handleRecordCompanyIncome(Scanner userInput) throws InterruptedException
+    {
+        System.out.printf("Current company income: €%.2f%n", Analytics.getCompanyIncome());
+        System.out.println("Enter the amount to record as income (without commas):");
+        System.out.print("€");
+        if(userInput.hasNextDouble())
+        {
+            double income = userInput.nextDouble();
+            System.out.println("Proposed change: " + Analytics.getCompanyIncome() + " -> " + (Analytics.getCompanyIncome() + income));
+            System.out.println("\n" + CONFIRM_EMPLOYEE_UPDATE);
+            String confirmation = userInput.next();
+            if(confirmation.equals("yes") || confirmation.equals("y"))
+            {
+                Analytics.addCompanyIncome(income);
+                System.out.println(Visuals.GREEN + "\nSuccessfully updated company income" + Visuals.RESET);
+                System.out.printf("Current company income: €%.2f%n", Analytics.getCompanyIncome());
+                Thread.sleep(2000);
+            }
+            else
+            {
+                System.out.printf(ACTION_CANCELLED, "Income has not been updated");
+            }
+        }
+        else
+        {
+            System.out.printf(INVALID_INPUT_ERROR, "Action cancelled.");
+        }
+    }
+
+
     //  main method
     public static void main(String[] args) throws InterruptedException {
+        //System setup
         Scanner userInput = new Scanner(System.in);
         boolean exit = false;
         EmployeeReader employeeReader = new EmployeeReader();
         EmployeeWriter employeeWriter = new EmployeeWriter();
 
-        System.out.println(Visuals.GREEN + "Welcome to the Payroll System!" + Visuals.RESET);
+        //Try loading employees and analytics manually
+        employeeReader.loadEmployees();
+        if(employeeReader.getEmployees().isEmpty())
+        {
+            System.out.println(Visuals.RED + "Error: Could not automatically load employees\n" + Visuals.ITALIC + "\nYou can still try loading employees manually by pressing '1' in the Normal Operation menu." + Visuals.RESET);
+        }
+        Analytics.loadAnalytics();
+        if(Analytics.getData().isEmpty())
+        {
+            System.out.println(Visuals.RED + "Error: Could not automatically load analytics records\n" + Visuals.ITALIC + "\nYou can still try loading analytics records manually by pressing '1' in the Analytics menu." + Visuals.RESET);
+        }
+
+        //Start of user interaction with system
+        System.out.println(Visuals.GREEN + "\nWelcome to the Payroll System!" + Visuals.RESET);
 
         while(!exit)
         {
             exit = mainMenu(userInput, employeeReader, employeeWriter);
 
-            //Ask to save changes before exiting - NEEDS TO BE IMPROVED
-            /*
-            if(userInput.next().equals("exit"))
+            if(exit)
             {
-                try {
+                try
+                {
                     System.out.println("Save changes? (" + Visuals.GREEN + "yes" + Visuals.RESET + "/" + Visuals.RED + "no" + Visuals.RESET + "/" + Visuals.YELLOW + "cancel" + Visuals.RESET + ")");
                     String choice = userInput.next();
                     if (choice.equals("yes") || choice.equals("y")) {
                         employeeWriter.writeEmployees(employeeReader);
-                        exit = true;
-                    } else if (choice.equals("no") || choice.equals("n")) {
-                        exit = true;
+                    } else if (!choice.equals("no") && !choice.equals("n"))
+                    {
+                        exit = false;
                     }
                 }
                 catch(Exception e)
@@ -381,15 +489,10 @@ public class PayrollApp {
                     System.out.println(Visuals.RED + "Error: " + COULD_NOT_RUN_FUNCTION_ERROR + Visuals.ITALIC + e.getMessage() + Visuals.RESET);
                 }
             }
-            else
-            {
-                System.out.printf(INVALID_INPUT_ERROR, "Please enter a number corresponding to an action or type 'exit' to exit.");
-
-            }
-             */
         }
     }
 
+    // Main menu method. Acts as the default landing page for the user and allows them to traverse through different menus
     public static boolean mainMenu(Scanner userInput, EmployeeReader employeeReader, EmployeeWriter employeeWriter)
     {
         System.out.println("""
@@ -405,6 +508,8 @@ public class PayrollApp {
         switch(userChoice) {
             case "1" : normalOperation(userInput, employeeReader, employeeWriter);
             break;
+            case "2" : analyticsMenu(userInput, employeeReader);
+            break;
             case "3" : adminMode(userInput, employeeReader, employeeWriter);
             break;
             case "exit" : return true;
@@ -413,6 +518,7 @@ public class PayrollApp {
         return false;
     }
 
+    // Normal Operations Menu. Provides basic standard user functionality for day-to-day operations.
     public static void normalOperation(Scanner userInput, EmployeeReader employeeReader, EmployeeWriter employeeWriter)
     {
         boolean prevMenu = false;
@@ -421,7 +527,7 @@ public class PayrollApp {
             System.out.println("""
                     
                     Choose an action:
-                    1: Load employees from file
+                    1: Manually load employees from file
                     2: Search for an employee by ID
                     3: Pay an employee
                     4: Save changes
@@ -474,6 +580,65 @@ public class PayrollApp {
         }
     }
 
+    //Analytics Menu
+    public static void analyticsMenu(Scanner userInput, EmployeeReader employeeReader)
+    {
+        boolean prevMenu = false;
+        while (!prevMenu)
+        {
+            System.out.println("""
+                            
+                            Choose an action:
+                            1: Manually load analytics from file
+                            2: View company cash flow details
+                            3: View cumulative employee details
+                            4: Record company income
+                            5: Manually recalculate analytics
+                            0: Return to previous menu""");
+
+            String userChoice = userInput.next().trim();
+            try {
+                switch (userChoice)
+                {
+                    case "1":
+                    {
+                        handleLoadAnalytics(userInput);
+                    }
+                    break;
+                    case "3":
+                    {
+                        handleEmployeeAnalytics(employeeReader);
+                    }
+                    break;
+                    case "4":
+                    {
+                        handleRecordCompanyIncome(userInput);
+                    }
+                    break;
+                    case "5":
+                    {
+                        Analytics.recalculateAnalytics(employeeReader);
+                        System.out.println(Visuals.GREEN + "Analytics data recalculated without errors" + Visuals.RESET);
+                    }
+                    break;
+                    case "0":
+                    {
+                        prevMenu = true;
+                    }
+                    break;
+                    default: {
+                        System.out.printf(INVALID_INPUT_ERROR, "Action not recognised. Please select an action from the list");
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                System.out.println(Visuals.RED + "Error: " + COULD_NOT_RUN_FUNCTION_ERROR + Visuals.ITALIC + e.getMessage() + Visuals.RESET);
+            }
+        }
+    }
+
+    // Admin Menu. Provides functions for more restricted user actions.
     public static void adminMode(Scanner userInput, EmployeeReader employeeReader, EmployeeWriter employeeWriter) {
         if (!isAdminAuthenticated) {
             System.out.println("Enter admin password");
@@ -482,55 +647,60 @@ public class PayrollApp {
                 System.out.println(Visuals.GREEN + "Admin access granted." + Visuals.RESET);
                 isAdminAuthenticated = true;
             }
+        }
             if (isAdminAuthenticated) {
                 boolean prevMenu = false;
-                while (!prevMenu) {
+                while (!prevMenu)
+                {
                     System.out.println("""
                             
                             Choose an action:
                             1: Change an employee's details
                             2: Create a new employee
-                            3: Save changes
+                            3: Delete an employee
+                            4: Save changes
                             0: Return to previous menu""");
 
                     String userChoice = userInput.next().trim();
-                    switch (userChoice) {
-                        case "1": {
-                            try {
+                    try {
+                        switch (userChoice) {
+                            case "1":
+                            {
                                 handleAlterEmployee(userInput, employeeReader, employeeWriter);
-                            } catch (Exception e) {
-                                System.out.println(Visuals.RED + "Error: " + COULD_NOT_RUN_FUNCTION_ERROR + Visuals.ITALIC + e.getMessage() + Visuals.RESET);
                             }
-                        }
-                        break;
-                        case "2": {
-                            try {
+                            break;
+                            case "2":
+                            {
                                 handleCreateEmployee(userInput, employeeReader);
-                            } catch (Exception e) {
-                                System.out.println(Visuals.RED + "Error: " + COULD_NOT_RUN_FUNCTION_ERROR + Visuals.ITALIC + e.getMessage() + Visuals.RESET);
                             }
-                        }
-                        break;
-                        case "3": {
-                            try {
+                            break;
+                            case "3":
+                            {
+                                handleDeleteEmployee(userInput, employeeReader, employeeWriter);
+                            }
+                            break;
+                            case "4":
+                            {
                                 employeeWriter.writeEmployees(employeeReader);
-                            } catch (Exception e) {
-                                System.out.println(Visuals.RED + "Error: " + COULD_NOT_RUN_FUNCTION_ERROR + Visuals.ITALIC + e.getMessage() + Visuals.RESET);
                             }
-                        }
-                        break;
-                        case "0": {
-                            prevMenu = true;
-                        }
-                        break;
-                        default: {
-                            System.out.printf(INVALID_INPUT_ERROR, "Action not recognised. Please select an action from the list");
+                            case "0":
+                            {
+                                prevMenu = true;
+                            }
+                            break;
+                            default: {
+                                System.out.printf(INVALID_INPUT_ERROR, "Action not recognised. Please select an action from the list");
+                            }
                         }
                     }
+                    catch (Exception e)
+                    {
+                        System.out.println(Visuals.RED + "Error: " + COULD_NOT_RUN_FUNCTION_ERROR + Visuals.ITALIC + e.getMessage() + Visuals.RESET);
+                    }
                 }
-            } else {
+            } else
+            {
                 System.out.println(Visuals.RED + "Credentials incorrect. Exiting..." + Visuals.RESET);
             }
-        }
     }
 }

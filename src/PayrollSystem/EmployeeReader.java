@@ -11,6 +11,7 @@ public class EmployeeReader
     public static final String EMPLOYEES_LIST_EMPTY = Visuals.RED + "Cannot perform action because no employee records are loaded. Please load employee records and try again" + Visuals.RESET;
     private final HashMap<Integer, Employee> employees = new HashMap<Integer, Employee>();
     private final ArrayList<Integer> failedRows = new ArrayList<Integer>();
+    public static final String EMPLOYEES_FILE_NAME = "employees.txt";
     private String fileReference;
 
     public HashMap<Integer, Employee> getEmployees()
@@ -22,6 +23,11 @@ public class EmployeeReader
         return fileReference;
     }
     // Load Employee objects into the employees ArrayList from a CSV file. Each line in the file represents an employee record.
+    void loadEmployees()
+    {
+        loadEmployees(EMPLOYEES_FILE_NAME);
+    }
+
     void loadEmployees(String file)
     {
         if(!employees.isEmpty())
