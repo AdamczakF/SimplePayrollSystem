@@ -1,8 +1,7 @@
 package PayrollSystem;
 
+import java.io.*;
 import java.util.HashMap;
-import java.io.FileReader;
-import java.io.BufferedReader;
 import java.util.NoSuchElementException;
 
 public class Analytics
@@ -11,20 +10,24 @@ public class Analytics
     private static final String[] FILE_HEADERS = {"CompanyIncome","CompanyPayments","EmployeeCount","BasePayEmployeeCount","CommissionEmployeeCount","HighestWageEmployeeID","LowestWageEmployeeID"};
     public static final String ANALYTICS_FILE_NAME = "Analytics.csv";
     public static final String ANALYTICS_EMPTY = Visuals.RED + "Cannot perform action because no analytics records are loaded. Please load analytics records and try again" + Visuals.RESET;
+    private static String fileReference;
+
 
     public static void loadAnalytics()
     {
         loadAnalytics(ANALYTICS_FILE_NAME);
     }
 
+    //Loads analytics from specified file
     public static void loadAnalytics(String filePath)
     {
+        fileReference = filePath;
         try
         {
             FileReader fReader = new FileReader(filePath);
             BufferedReader buffReader = new BufferedReader(fReader);
+            buffReader.readLine();
             String line = buffReader.readLine();
-            line = buffReader.readLine();
             String[] values = line.split(",");
 
             if(FILE_HEADERS.length == values.length)
@@ -42,6 +45,7 @@ public class Analytics
         catch (Exception e) {System.out.println(Visuals.RED + "Error: " + e.getMessage() + Visuals.RESET);}
     }
 
+    //Recalculates all analytics based on in-session employee data
     public static void recalculateAnalytics(EmployeeReader reader)
     {
         data.replace("CompanyPayments", countTotalPayments(reader));
@@ -52,10 +56,101 @@ public class Analytics
         data.replace("LowestWageEmployeeID", (double) calculateLowestWageEmployee(reader).getIdNumber());
     }
 
+    //Public setter methods
     public static void addCompanyIncome(double income)
     {
         ensureAnalyticsLoaded();
         data.replace("CompanyIncome", (data.getOrDefault("CompanyIncome", 0.0) + income));
+    }
+    public static void addCompanyPayments(double payments)
+    {
+        ensureAnalyticsLoaded();
+        data.replace("CompanyPayments", (data.getOrDefault("CompanyPayments", 0.0) + payments));
+    }
+    public static void addEmployee(Employee employee)
+    {
+        ensureAnalyticsLoaded();
+        data.replace("EmployeeCount", (data.getOrDefault("EmployeeCount", 0.0) + 1));
+        if(employee.getClass().equals(BasePayEmployee.class))
+        {
+            data.replace("BasePayEmployee", (data.getOrDefault("BasePayEmployee", 0.0) + 1));
+        }
+        else if(employee.getClass().equals(CommissionPayEmployee.class))
+        {
+            data.replace("CommissionEmployee", (data.getOrDefault("CommissionEmployee", 0.0) + 1));
+        }
+        if(employee instanceof BasePayEmployee basePayEmployee)
+        {
+            if(basePayEmployee.getHourlyRate() > data.getOrDefault("HighestWageEmployeeID", 0.0))
+            {
+                data.replace("HighestWageEmployeeID", basePayEmployee.getHourlyRate());
+            }
+            else if(basePayEmployee.getHourlyRate() < data.getOrDefault("LowestWageEmployeeID", 0.0))
+            {
+                data.replace("LowestWageEmployeeID", basePayEmployee.getHourlyRate());
+            }
+        }
+
+    }
+    public static void removeEmployee(Class<? extends Employee> employeeType, EmployeeReader reader)
+    {
+        ensureAnalyticsLoaded();
+        data.replace("EmployeeCount", (data.getOrDefault("EmployeeCount", 0.0) -1));
+        if(employeeType.equals(BasePayEmployee.class))
+        {
+            data.replace("BasePayEmployee", (data.getOrDefault("BasePayEmployee", 0.0) -1));
+        }
+        else if(employeeType.equals(CommissionPayEmployee.class))
+        {
+            data.replace("CommissionEmployee", (data.getOrDefault("CommissionEmployee", 0.0) -1));
+        }
+        data.replace("HighestWageEmployeeID", (double) calculateHighestWageEmployee(reader).getIdNumber());
+        data.replace("LowestWageEmployeeID", (double) calculateLowestWageEmployee(reader).getIdNumber());
+        calculateLowestWageEmployee(reader);
+    }
+    public static void setHighestWageEmployee(Employee employee)
+    {
+        ensureAnalyticsLoaded();
+        if(employee instanceof BasePayEmployee basePayEmployee)
+        {
+            data.replace("HighestWageEmployeeID", basePayEmployee.getHourlyRate());
+        }
+    }
+    public static void setLowestWageEmployee(Employee employee)
+    {
+        ensureAnalyticsLoaded();
+        if(employee instanceof BasePayEmployee basePayEmployee)
+        {
+            data.replace("LowestWageEmployeeID", basePayEmployee.getHourlyRate());
+        }
+    }
+    public static void writeAnalyticsData()
+    {
+        ensureAnalyticsLoaded();
+        String fileName = fileReference;
+        try
+        {
+            FileWriter fWriter = new FileWriter(fileName);
+            BufferedWriter bWriter = new BufferedWriter(fWriter);
+
+            for(int index = 0; index < FILE_HEADERS.length; index++)
+            {
+                String header = FILE_HEADERS[index];
+                bWriter.write(header + (index != FILE_HEADERS.length - 1 ? "," : ""));
+                bWriter.flush();
+            }
+            bWriter.newLine();
+            for(int index =0; index < FILE_HEADERS.length; index++)
+            {
+                double value = data.get(FILE_HEADERS[index]);
+                bWriter.write(value + (index != FILE_HEADERS.length - 1 ? "," : ""));
+                bWriter.flush();
+            }
+
+            bWriter.close();
+            fWriter.close();
+        }
+        catch (Exception e) {System.out.println(Visuals.RED + "Error: " + e.getMessage() + Visuals.RESET);}
     }
 
     //Public getter methods
@@ -104,8 +199,12 @@ public class Analytics
         ensureAnalyticsLoaded();
         return reader.searchEmployees(data.getOrDefault("LowestWageEmployeeID", 0.0).intValue());
     }
+    public static String getFileReference()
+    {
+        return fileReference;
+    }
 
-    //Helper functions
+    //Private helper functions
     private static double countTotalPayments(EmployeeReader reader)
     {
         double totalPayment = 0;
@@ -163,6 +262,7 @@ public class Analytics
         }
         return highestPaidEmployee;
     }
+    //Ensures that analytics records are loaded. An empty dataset results in an exception being thrown.
     private static void ensureAnalyticsLoaded()
     {
         if(data.isEmpty())

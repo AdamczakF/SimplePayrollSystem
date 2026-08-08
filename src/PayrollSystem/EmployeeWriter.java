@@ -25,8 +25,6 @@ public class EmployeeWriter {
 
                 fileWriter.close();
                 bufferedWriter.close();
-
-                System.out.println(Visuals.GREEN + "Employee records saved without errors." + Visuals.RESET);
             }
             catch (Exception e) {System.out.println(Visuals.RED + "Error: " + e.getMessage() + Visuals.RESET);}
         }

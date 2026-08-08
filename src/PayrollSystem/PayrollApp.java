@@ -56,52 +56,35 @@ public class PayrollApp {
                 System.out.println(EMPLOYEE_FOUND_MESSAGE);
                 Thread.sleep(750);
                 double amountToPay = 0;
-                switch(employee.getClass().getSimpleName())
+                System.out.println(employee);
+                System.out.println("\nType of employee to pay: " + Visuals.BOLD + employee.getClass().getSimpleName() + Visuals.RESET);
+                System.out.println("Enter the number of hours worked or their commission. ");
+                System.out.print("€/Hours:");
+                if(userInput.hasNextDouble())
                 {
-                    case "BasePayEmployee":
+                    amountToPay = employee.calculateEarnings(userInput.nextDouble());
+                    System.out.printf("\nAmount to pay employee: €%.2f", amountToPay);
+                    System.out.println("\n" + CONFIRM_EMPLOYEE_UPDATE);
+                    String confirmation = userInput.next();
+                    if (confirmation.equals("y") || confirmation.equals("yes"))
                     {
-                        System.out.println("Enter the number of hours worked");
-                        if(userInput.hasNextDouble())
-                        {
-                            BasePayEmployee basePayEmployee = (BasePayEmployee) employee;
-                            amountToPay = basePayEmployee.calculateEarnings(userInput.nextDouble());
-                        }
-                        else
-                        {
-                            System.out.printf(INVALID_INPUT_ERROR, "Amount set to 0");
-                            userInput.next();
-                        }
+                        employee.setBalance(employee.getAccountBalance() + amountToPay);
+                        Analytics.addCompanyPayments(amountToPay);
+                        System.out.println(Visuals.GREEN + "Employee paid successfully" + Visuals.RESET);
+                        System.out.println(employee);
+                        System.out.println(Visuals.BOLD + Visuals.ITALIC + "\nMake sure you save changes before exiting the program" + Visuals.RESET);
                     }
-                    break;
-                    case "CommissionPayEmployee": {
-                        System.out.println("Enter the employee's commission");
-                        if(userInput.hasNextDouble())
-                        {
-                            amountToPay = userInput.nextDouble();
-                        }
-                        else
-                        {
-                            System.out.printf(INVALID_INPUT_ERROR, "Amount set to 0");
-                            userInput.next();
-                        }
+                    else {
+                        System.out.printf(ACTION_CANCELLED, "Employee has not been paid\n");
                     }
-                    break;
+                    Thread.sleep(2000);
                 }
-                System.out.println("\n" + employee);
-                System.out.printf("\nAmount to pay employee: €%.2f", amountToPay);
-                System.out.println("\n" + CONFIRM_EMPLOYEE_UPDATE);
-                String confirmation = userInput.next();
-                if (confirmation.equals("y") || confirmation.equals("yes"))
+                else
                 {
-                    employee.setBalance(employee.getAccountBalance() + amountToPay);
-                    System.out.println(Visuals.GREEN + "Employee paid successfully" + Visuals.RESET);
-                    System.out.println(employee);
-                    System.out.println(Visuals.BOLD + Visuals.ITALIC + "\nMake sure you save changes before exiting the program" + Visuals.RESET);
+                    userInput.next();
+                    throw new InterruptedException(String.format(INVALID_INPUT_ERROR, "Please enter a valid number."));
                 }
-                else {
-                    System.out.printf(ACTION_CANCELLED, "Employee has not been paid");
-                }
-                Thread.sleep(2000);
+
             }
             else
             {
@@ -111,7 +94,7 @@ public class PayrollApp {
         else
         {
             userInput.next();
-            throw new IllegalArgumentException(String.format(INVALID_INPUT_ERROR, "Please enter a number corresponding to an employee's ID number."));
+            throw new IllegalArgumentException(String.format(INVALID_INPUT_ERROR, "Please enter a valid number corresponding to an employee's ID number."));
         }
     }
 
@@ -170,7 +153,7 @@ public class PayrollApp {
                         break;
                         case 6:
                         {
-                            handleAlterEmployeeHourlyRate(userInput, employee);
+                            handleAlterEmployeeHourlyRate(userInput, employee, employeeReader);
                         }
                         break;
                         default: throw new IllegalArgumentException("Please enter a number corresponding to an employee detail. Exiting function...");
@@ -269,7 +252,7 @@ public class PayrollApp {
         }
     }
 
-    private static void handleAlterEmployeeHourlyRate(Scanner userInput, Employee employee) throws InterruptedException
+    private static void handleAlterEmployeeHourlyRate(Scanner userInput, Employee employee, EmployeeReader reader) throws InterruptedException
     {
         if(employee.getClass() == BasePayEmployee.class)
         {
@@ -281,6 +264,21 @@ public class PayrollApp {
             String confirmation = userInput.next();
             if(confirmation.equals("yes") || confirmation.equals("y"))
             {
+                if(Analytics.getHighestWageEmployee(reader) instanceof BasePayEmployee highestPaidEmployee)
+                {
+                    if(newRate > highestPaidEmployee.getHourlyRate())
+                    {
+                        Analytics.setHighestWageEmployee(employee);
+                    }
+                }
+                if(Analytics.getLowestWageEmployee(reader) instanceof BasePayEmployee lowestPaidEmployee)
+                {
+                    if(lowestPaidEmployee.getHourlyRate() > newRate)
+                    {
+                        Analytics.setLowestWageEmployee(employee);
+                    }
+                }
+
                 basePayEmployee.setHourlyRate(newRate);
                 System.out.println(Employee.SUCCESSFUL_EMPLOYEE_UPDATE_MESSAGE);
                 System.out.println(employee);
@@ -338,6 +336,7 @@ public class PayrollApp {
                 default -> throw new IllegalArgumentException("Please enter a number corresponding to an employee type. Exiting function...");
             };
             employeeReader.getEmployees().put(employee.getIdNumber(), employee);
+            Analytics.addEmployee(employee);
             System.out.println(Visuals.GREEN + "Successfully created employee!" + Visuals.RESET);
             Thread.sleep(750);
             System.out.println(employee);
@@ -367,6 +366,7 @@ public class PayrollApp {
                 if(confirmation.equals("yes") || confirmation.equals("y"))
                 {
                     employeeWriter.deleteEmployee(employee, employeeReader);
+                    Analytics.removeEmployee(employee.getClass(), employeeReader);
                     System.out.println(Employee.SUCCESSFUL_EMPLOYEE_UPDATE_MESSAGE);
                 }
                 else
@@ -392,6 +392,7 @@ public class PayrollApp {
         System.out.println("Enter the path of the file containing the employee records");
         String filePath = userInput.next();
         Analytics.loadAnalytics(filePath);
+        System.out.println(Visuals.GREEN + "Employee records loaded without errors." + Visuals.RESET);
     }
 
     public static void handleEmployeeAnalytics(EmployeeReader reader) throws InterruptedException
@@ -563,6 +564,7 @@ public class PayrollApp {
                 case "4": {
                     try {
                         employeeWriter.writeEmployees(employeeReader);
+                        System.out.println(Visuals.GREEN + "Employee records saved without errors." + Visuals.RESET);
                     } catch (Exception e) {
                         System.out.println(Visuals.RED + "Error: " + COULD_NOT_RUN_FUNCTION_ERROR + Visuals.ITALIC + e.getMessage() + Visuals.RESET);
                     }
@@ -594,6 +596,7 @@ public class PayrollApp {
                             3: View cumulative employee details
                             4: Record company income
                             5: Manually recalculate analytics
+                            6: Save analytics data
                             0: Return to previous menu""");
 
             String userChoice = userInput.next().trim();
@@ -621,6 +624,15 @@ public class PayrollApp {
                         System.out.println(Visuals.GREEN + "Analytics data recalculated without errors" + Visuals.RESET);
                     }
                     break;
+                    case "6":
+                    {
+                        try {
+                            Analytics.writeAnalyticsData();
+                            System.out.println(Visuals.GREEN + "Employee records saved without errors." + Visuals.RESET);
+                        } catch (Exception e) {
+                            System.out.println(Visuals.RED + "Error: " + COULD_NOT_RUN_FUNCTION_ERROR + Visuals.ITALIC + e.getMessage() + Visuals.RESET);
+                        }
+                    }
                     case "0":
                     {
                         prevMenu = true;
@@ -683,6 +695,7 @@ public class PayrollApp {
                             {
                                 employeeWriter.writeEmployees(employeeReader);
                             }
+                            break;
                             case "0":
                             {
                                 prevMenu = true;

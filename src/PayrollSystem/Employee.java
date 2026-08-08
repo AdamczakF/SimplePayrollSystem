@@ -31,7 +31,7 @@ public abstract class Employee {
         for(int index = 0; valid && index < name.length(); index++)
         {
             char currentChar = name.charAt(index);
-            if((currentChar < 'A' || currentChar > 'z') && currentChar != '\'')
+            if(!Character.isLetter(currentChar) && currentChar != '\'')
             {
                 valid = false;
             }
