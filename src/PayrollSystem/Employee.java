@@ -1,11 +1,13 @@
 package PayrollSystem;
 
+import java.math.BigDecimal;
+
 public abstract class Employee {
     private String firstName;
     private String lastName;
     private int age;
     private int idNumber;
-    private double accountBalance;
+    private BigDecimal accountBalance;
 
     public static final String FAILED_EMPLOYEE_UPDATE_MESSAGE = Visuals.RED + Visuals.ITALIC + "Failed to assign %s to %s %s.\nReason: %s\n" + Visuals.RESET;
     public static final String SUCCESSFUL_EMPLOYEE_UPDATE_MESSAGE = Visuals.GREEN + "Successfully updated employee details" + Visuals.RESET;
@@ -15,7 +17,7 @@ public abstract class Employee {
 
     }
 
-    public Employee(String firstName, String lastName, int age, int idNumber, double accountBalance, EmployeeReader reader)
+    public Employee(String firstName, String lastName, int age, int idNumber, BigDecimal accountBalance, EmployeeReader reader)
     {
         setFirstName(firstName);
         setLastName(lastName);
@@ -53,7 +55,7 @@ public abstract class Employee {
     public int getIdNumber() {
         return idNumber;
     }
-    public double getAccountBalance() {
+    public BigDecimal getAccountBalance() {
         return accountBalance;
     }
 
@@ -98,7 +100,7 @@ public abstract class Employee {
         if(id > 0 && id < Integer.MAX_VALUE)
         {
             boolean isUnique = true;
-            if(!reader.getEmployees().containsKey(id))
+            if(this.idNumber == id || !reader.getEmployees().containsKey(id))
             {
                 this.idNumber = id;
             }
@@ -113,9 +115,9 @@ public abstract class Employee {
         }
     }
 
-    public void setBalance(double balance)
+    public void setBalance(BigDecimal balance)
     {
-        if(balance >= 0 && balance < Double.MAX_VALUE)
+        if(balance.compareTo(BigDecimal.ZERO) >= 0)
         {
             this.accountBalance = balance;
         }
@@ -133,12 +135,10 @@ public abstract class Employee {
                 + "\nFull Name: " + getFirstName() + " " + getLastName()
                 + "\nID Number: " + getIdNumber()
                 + "\nAge: " + getAge()
-                + "\nAccount Balance: " + getAccountBalance();
+                + "\nAccount Balance: €" + Visuals.currencyFormat(getAccountBalance());
     }
 
-    public abstract double calculateEarnings(double amount);
-
-    public abstract void populateEmployeeFromFile(String[] data, EmployeeReader reader);
+    public abstract BigDecimal calculateEarnings(BigDecimal amount);
 
     public abstract String outputFileFormat();
 

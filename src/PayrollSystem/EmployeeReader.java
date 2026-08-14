@@ -1,5 +1,6 @@
 package PayrollSystem;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.io.FileReader;
@@ -87,18 +88,17 @@ public class EmployeeReader
             {
                 case "BasePayEmployee":
                 {
-                    employee = new BasePayEmployee();
+                    employee = new BasePayEmployee(data[1], data[2], Integer.parseInt(data[3]), Integer.parseInt(data[4]), new BigDecimal(data[5]), new BigDecimal(data[6]), this);
                 }
                 break;
                 case "CommissionPayEmployee":
                 {
-                    employee = new CommissionPayEmployee();
+                    employee = new CommissionPayEmployee(data[1], data[2], Integer.parseInt(data[3]), Integer.parseInt(data[4]), new BigDecimal(data[5]), this);
                 }
                 break;
                 default: throw new IllegalArgumentException(Visuals.RED + Visuals.ITALIC + "Employee type \""+ employeeType + "\" is not recognised." + Visuals.RESET);
             }
 
-            employee.populateEmployeeFromFile(data, this);
             employees.put(employee.getIdNumber(), employee);
 
         } catch(Exception e)
@@ -109,20 +109,17 @@ public class EmployeeReader
             }
     }
 
-    Employee searchEmployees(int idNumber)
+    public Employee searchEmployees(int idNumber)
     {
-        if(!employees.isEmpty())
+        if(employees.isEmpty())
         {
-            if(employees.containsKey(idNumber))
-            {
-                return employees.get(idNumber);
-            }
+            throw new IllegalStateException(EMPLOYEES_LIST_EMPTY);
         }
-        else
+        if(idNumber <= 0)
         {
-            throw new NoSuchElementException(EMPLOYEES_LIST_EMPTY);
+            throw new IllegalArgumentException(Visuals.RED + "ID number must be greater than 0" + Visuals.RESET);
         }
 
-        return null;
+        return employees.get(idNumber);
     }
 }

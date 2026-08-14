@@ -1,5 +1,6 @@
 package PayrollSystem;
 
+import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.NoSuchElementException;
 import java.io.FileWriter;
@@ -42,7 +43,7 @@ public class EmployeeWriter {
         {
             case "BasePayEmployee":
             {
-                newEmployee = new BasePayEmployee(employee.getFirstName(), employee.getLastName(), employee.getAge(), idNumber, employee.getAccountBalance(), 0, reader);
+                newEmployee = new BasePayEmployee(employee.getFirstName(), employee.getLastName(), employee.getAge(), idNumber, employee.getAccountBalance(), BigDecimal.ZERO, reader);
             }
             break;
             case "CommissionPayEmployee":
@@ -59,7 +60,7 @@ public class EmployeeWriter {
         return newEmployee;
     }
 
-    public Employee changeEmployeeType(Employee employee, String newType, EmployeeReader reader, double hourlyRate)
+    public Employee changeEmployeeType(Employee employee, String newType, EmployeeReader reader, BigDecimal hourlyRate)
     {
         BasePayEmployee newEmployee = (BasePayEmployee) changeEmployeeType(employee, newType, reader);
         newEmployee.setHourlyRate(hourlyRate);

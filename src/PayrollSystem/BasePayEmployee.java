@@ -1,27 +1,29 @@
 package PayrollSystem;
 
+import java.math.BigDecimal;
+
 public class BasePayEmployee extends Employee{
 
-    private double hourlyRate;
+    private BigDecimal hourlyRate;
 
     public BasePayEmployee()
     {
 
     }
 
-    public BasePayEmployee(String firstName, String lastName, int age, int idNumber, double accountBalance, double hourlyRate, EmployeeReader reader)
+    public BasePayEmployee(String firstName, String lastName, int age, int idNumber, BigDecimal accountBalance, BigDecimal hourlyRate, EmployeeReader reader)
     {
         super(firstName, lastName, age, idNumber, accountBalance, reader);
         this.hourlyRate = hourlyRate;
     }
 
-    public double getHourlyRate() {
+    public BigDecimal getHourlyRate() {
         return hourlyRate;
     }
 
-    public void setHourlyRate(double rate)
+    public void setHourlyRate(BigDecimal rate)
     {
-        if(rate >= 0 && rate <= Double.MAX_VALUE)
+        if(rate.compareTo(BigDecimal.ZERO) >= 0)
         {
             this.hourlyRate = rate;
         }
@@ -32,26 +34,14 @@ public class BasePayEmployee extends Employee{
     }
 
     @Override
-    public double calculateEarnings(double hours) {
-        return hours*getHourlyRate();
-    }
-
-    @Override
-    public void populateEmployeeFromFile(String[] data, EmployeeReader reader) {
-
-        this.setFirstName(data[1]);
-        this.setLastName(data[2]);
-        this.setAge(Integer.parseInt(data[3]));
-        this.setId(Integer.parseInt(data[4]), reader);
-        this.setHourlyRate(Double.parseDouble(data[5]));
-        this.setBalance(Double.parseDouble(data[6]));
-
+    public BigDecimal calculateEarnings(BigDecimal hours) {
+        return hours.multiply(getHourlyRate());
     }
 
     @Override
     public String toString()
     {
-        return super.toString() + "\nHourly Rate: " + getHourlyRate();
+        return super.toString() + "\nHourly Rate: €" + Visuals.currencyFormat(getHourlyRate());
     }
 
     @Override

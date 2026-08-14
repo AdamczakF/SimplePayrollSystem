@@ -1,5 +1,6 @@
 package PayrollSystem;
 
+import java.math.BigDecimal;
 import java.util.NoSuchElementException;
 import java.util.Scanner;
 
@@ -17,17 +18,27 @@ public class PayrollApp {
     private static void handleLoadEmployees(Scanner userInput, EmployeeReader employeeReader)
     {
         System.out.println("Enter the path of the file containing the employee records");
-        String filePath = userInput.next();
+        String filePath = userInput.nextLine().trim();
         employeeReader.loadEmployees(filePath);
     }
 
     private static void handleEmployeeSearch(Scanner userInput, EmployeeReader employeeReader) throws InterruptedException
     {
-        System.out.println("Enter the ID number of the employee to find");
-        if(userInput.hasNextInt())
+        //Handle user input
+        System.out.println(Visuals.ITALIC + Visuals.BOLD +  "\nType 'exit' at any time to exit this function" + Visuals.RESET);
+        String welcomeMessage = "Enter the ID number of the employee to find.\nID Number: ";
+        String errorMessage = String.format("\n" + INVALID_INPUT_ERROR, "Please enter a number corresponding to an employee's ID number.");
+        Integer searchId = handleIntegerUserInput(userInput, welcomeMessage, errorMessage);
+        if(searchId == null)
         {
-            int searchId = userInput.nextInt();
-            System.out.println("Retrieving employee details...");
+            return;
+        }
+
+        // Main function logic
+        System.out.println("Retrieving employee details...");
+        try
+        {
+
             Employee queriedEmployee = employeeReader.searchEmployees(searchId);
             if (queriedEmployee != null) {
                 System.out.println(EMPLOYEE_FOUND_MESSAGE);
@@ -38,63 +49,132 @@ public class PayrollApp {
                 System.out.println(EMPLOYEE_NOT_FOUND_MESSAGE);
             }
         }
-        else
+        catch(IllegalStateException e)
         {
-            System.out.printf(INVALID_INPUT_ERROR, "Please enter a number corresponding to an employee's ID number. Exiting function...");
-            userInput.next();
+            System.out.println(Visuals.RED + Visuals.BOLD + "The system state is incorrect" + Visuals.RESET);
+            System.out.println(Visuals.RED + "Error: " + COULD_NOT_RUN_FUNCTION_ERROR + Visuals.ITALIC + e.getMessage() + Visuals.RESET);
         }
     }
 
     private static void handlePayEmployee(Scanner userInput, EmployeeReader employeeReader) throws InterruptedException
     {
-        System.out.println("Enter the ID number of the employee to pay");
-        if (userInput.hasNextInt()) {
-            int searchId = userInput.nextInt();
-            System.out.println("Retrieving employee details...");
+        //Handle user input for ID
+        System.out.println(Visuals.ITALIC + Visuals.BOLD + "\nType 'exit' at any time to exit this function" + Visuals.RESET);
+        String welcomeMessage = "Enter the ID number of the employee to pay\nID Number: ";
+        String errorMessage = String.format("\n" + INVALID_INPUT_ERROR, "Please enter a number corresponding to an employee's ID number.");
+        Integer searchId = handleIntegerUserInput(userInput, welcomeMessage, errorMessage);
+        if(searchId == null)
+        {
+            return;
+        }
+
+        //Find employee and handle user input for payment amount
+        System.out.println("Retrieving employee details...");
+        try {
             Employee employee = employeeReader.searchEmployees(searchId);
             if (employee != null) {
                 System.out.println(EMPLOYEE_FOUND_MESSAGE);
                 Thread.sleep(750);
-                double amountToPay = 0;
+                BigDecimal amountToPay = null;
+                BigDecimal userDecimal = null;
+
                 System.out.println(employee);
                 System.out.println("\nType of employee to pay: " + Visuals.BOLD + employee.getClass().getSimpleName() + Visuals.RESET);
-                System.out.println("Enter the number of hours worked or their commission. ");
-                System.out.print("€/Hours:");
-                if(userInput.hasNextDouble())
-                {
-                    amountToPay = employee.calculateEarnings(userInput.nextDouble());
-                    System.out.printf("\nAmount to pay employee: €%.2f", amountToPay);
-                    System.out.println("\n" + CONFIRM_EMPLOYEE_UPDATE);
-                    String confirmation = userInput.next();
-                    if (confirmation.equals("y") || confirmation.equals("yes"))
-                    {
-                        employee.setBalance(employee.getAccountBalance() + amountToPay);
-                        Analytics.addCompanyPayments(amountToPay);
-                        System.out.println(Visuals.GREEN + "Employee paid successfully" + Visuals.RESET);
-                        System.out.println(employee);
-                        System.out.println(Visuals.BOLD + Visuals.ITALIC + "\nMake sure you save changes before exiting the program" + Visuals.RESET);
-                    }
-                    else {
-                        System.out.printf(ACTION_CANCELLED, "Employee has not been paid\n");
-                    }
-                    Thread.sleep(2000);
+
+                welcomeMessage = "Enter the number of hours worked or their commission. (without commas)\n€/Hours: ";
+                errorMessage = String.format(INVALID_INPUT_ERROR, "Please enter a valid number.");
+                userDecimal = handleDecimalUserInput(userInput, welcomeMessage, errorMessage);
+                if (userDecimal == null) {
+                    return;
                 }
-                else
-                {
-                    userInput.next();
-                    throw new InterruptedException(String.format(INVALID_INPUT_ERROR, "Please enter a valid number."));
+                amountToPay = employee.calculateEarnings(userDecimal);
+
+                //Check for unusual payment amount
+                if (amountToPay.compareTo(BigDecimal.ZERO) < 0) {
+                    System.out.println(Visuals.RED + "Error: Negative values cannot be paid out to employees");
+                    System.out.printf("The system calculated the amount to pay as €%s%n", Visuals.currencyFormat(amountToPay));
+                    System.out.println(Visuals.YELLOW + "Employee has not been paid" + Visuals.RESET);
+                    return;
+                }
+                if (amountToPay.compareTo(new BigDecimal("10000")) > 0) {
+                    System.out.println(Visuals.YELLOW + "Warning: The amount to pay has been flagged as unusually large");
+                    System.out.printf("The system calculated the amount to pay as €%s%n" + Visuals.RESET, Visuals.currencyFormat(amountToPay));
                 }
 
-            }
-            else
-            {
+                //User confirmation before payment
+                System.out.printf("\nAmount to pay employee: €%s", Visuals.currencyFormat(amountToPay));
+                System.out.println("\n" + CONFIRM_EMPLOYEE_UPDATE);
+                String confirmation = userInput.nextLine().trim();
+                if (confirmation.equalsIgnoreCase("y") || confirmation.equalsIgnoreCase("yes")) {
+                    employee.setBalance(employee.getAccountBalance().add(amountToPay));
+                    Analytics.addCompanyPayments(amountToPay);
+                    System.out.println(Visuals.GREEN + "Employee paid successfully" + Visuals.RESET);
+                    System.out.println(employee);
+                    System.out.println(Visuals.BOLD + Visuals.ITALIC + "\nMake sure you save changes before exiting the program" + Visuals.RESET);
+                } else {
+                    System.out.printf(ACTION_CANCELLED, "Employee has not been paid\n");
+                }
+                Thread.sleep(2000);
+
+            } else {
                 System.out.println(EMPLOYEE_NOT_FOUND_MESSAGE);
+            }
+        }
+        catch(IllegalStateException e)
+        {
+            System.out.println(Visuals.RED + Visuals.BOLD + "The system state is incorrect" + Visuals.RESET);
+            System.out.println(Visuals.RED + "Error: " + COULD_NOT_RUN_FUNCTION_ERROR + Visuals.ITALIC + e.getMessage() + Visuals.RESET);
+        }
+    }
+
+    private static void handleRecordCompanyIncome(Scanner userInput) throws InterruptedException
+    {
+        //Handle user input
+        BigDecimal currentIncome = null;
+        try
+        {
+            currentIncome = Analytics.getCompanyIncome();
+        }
+        catch(IllegalStateException e)
+        {
+            System.out.println(Visuals.RED + Visuals.BOLD + "ANALYTICS NOT LOADED" + Visuals.RESET);
+            System.out.println(Visuals.RED + "Error: " + COULD_NOT_RUN_FUNCTION_ERROR + Visuals.ITALIC + e.getMessage() + Visuals.RESET);
+            return;
+        }
+
+        System.out.println(Visuals.ITALIC + Visuals.BOLD +  "\nType 'exit' at any time to exit this function" + Visuals.RESET);
+        System.out.printf("Current company income: €%s%n", Visuals.currencyFormat(currentIncome));
+        String welcomeMessage = "Enter the amount to record as income (without commas):\n€";
+        String errorMessage = String.format("\n" + INVALID_INPUT_ERROR, "Please enter a valid number");
+        BigDecimal paymentAmount = handleDecimalUserInput(userInput, welcomeMessage, errorMessage);
+        if(paymentAmount == null)
+        {
+            return;
+        }
+
+        //Confirmation and update company income
+        System.out.printf("Proposed change: €%s -> €%s", Visuals.currencyFormat(currentIncome), Visuals.currencyFormat(currentIncome.add(paymentAmount)));
+        System.out.println("\n" + CONFIRM_EMPLOYEE_UPDATE);
+        String confirmation = userInput.nextLine().trim();
+        if(confirmation.equalsIgnoreCase("yes") || confirmation.equalsIgnoreCase("y"))
+        {
+            try
+            {
+                Analytics.addCompanyIncome(paymentAmount);
+                System.out.println(Visuals.GREEN + "\nSuccessfully updated company income" + Visuals.RESET);
+                System.out.printf("Current company income: €%s%n", Visuals.currencyFormat(Analytics.getCompanyIncome()));
+                Thread.sleep(2000);
+            }
+            catch(IllegalStateException e)
+            {
+                System.out.println(Visuals.RED + Visuals.BOLD + "ANALYTICS NOT LOADED" + Visuals.RESET);
+                System.out.println(Visuals.RED + "Error: " + COULD_NOT_RUN_FUNCTION_ERROR + Visuals.ITALIC + e.getMessage() + Visuals.RESET);
+                return;
             }
         }
         else
         {
-            userInput.next();
-            throw new IllegalArgumentException(String.format(INVALID_INPUT_ERROR, "Please enter a valid number corresponding to an employee's ID number."));
+            System.out.printf(ACTION_CANCELLED, "Income has not been updated\n");
         }
     }
 
@@ -234,7 +314,8 @@ public class PayrollApp {
             if(newType == 1)
             {
                 System.out.println("Enter new hourly rate");
-                double newRate = userInput.nextDouble();
+                System.out.print("€");
+                BigDecimal newRate = new BigDecimal(String.valueOf(userInput.nextDouble()));
                 employee = employeeWriter.changeEmployeeType(employee, "BasePayEmployee", employeeReader, newRate);
             }
             else
@@ -258,26 +339,15 @@ public class PayrollApp {
         {
             BasePayEmployee basePayEmployee = (BasePayEmployee) employee;
             System.out.println("Enter new hourly rate");
-            double newRate = userInput.nextDouble();
-            System.out.println("Proposed change: " + basePayEmployee.getHourlyRate() + " -> " + newRate);
+            System.out.print("€");
+            BigDecimal newRate = new BigDecimal(String.valueOf(userInput.nextDouble()));
+            System.out.printf("Proposed change: %s -> %s", Visuals.currencyFormat(basePayEmployee.getHourlyRate()), Visuals.currencyFormat(newRate));
             System.out.println("\n" + CONFIRM_EMPLOYEE_UPDATE);
             String confirmation = userInput.next();
             if(confirmation.equals("yes") || confirmation.equals("y"))
             {
-                if(Analytics.getHighestWageEmployee(reader) instanceof BasePayEmployee highestPaidEmployee)
-                {
-                    if(newRate > highestPaidEmployee.getHourlyRate())
-                    {
-                        Analytics.setHighestWageEmployee(employee);
-                    }
-                }
-                if(Analytics.getLowestWageEmployee(reader) instanceof BasePayEmployee lowestPaidEmployee)
-                {
-                    if(lowestPaidEmployee.getHourlyRate() > newRate)
-                    {
-                        Analytics.setLowestWageEmployee(employee);
-                    }
-                }
+                Analytics.setHighestWageEmployee(reader);
+                Analytics.setLowestWageEmployee(reader);
 
                 basePayEmployee.setHourlyRate(newRate);
                 System.out.println(Employee.SUCCESSFUL_EMPLOYEE_UPDATE_MESSAGE);
@@ -318,7 +388,7 @@ public class PayrollApp {
         switch (employeeType)
         {
             case 1:
-                System.out.print("Hourly Rate: ");
+                System.out.print("Hourly Rate: €");
                 hourlyRate = userInput.nextDouble();
                 break;
             case 2:
@@ -331,12 +401,12 @@ public class PayrollApp {
         if(confirmation.equals("yes") || confirmation.equals("y"))
         {
             Employee employee = switch (employeeType) {
-                case 1 -> new BasePayEmployee(firstName, lastName, age, id, 0, hourlyRate, employeeReader);
-                case 2 -> new CommissionPayEmployee(firstName, lastName, age, id, 0, employeeReader);
+                case 1 -> new BasePayEmployee(firstName, lastName, age, id, BigDecimal.ZERO, new BigDecimal(String.valueOf(hourlyRate)), employeeReader);
+                case 2 -> new CommissionPayEmployee(firstName, lastName, age, id, BigDecimal.ZERO, employeeReader);
                 default -> throw new IllegalArgumentException("Please enter a number corresponding to an employee type. Exiting function...");
             };
             employeeReader.getEmployees().put(employee.getIdNumber(), employee);
-            Analytics.addEmployee(employee);
+            Analytics.addEmployee(employee, employeeReader);
             System.out.println(Visuals.GREEN + "Successfully created employee!" + Visuals.RESET);
             Thread.sleep(750);
             System.out.println(employee);
@@ -348,7 +418,7 @@ public class PayrollApp {
         }
     }
 
-    public static void handleDeleteEmployee(Scanner userInput, EmployeeReader employeeReader, EmployeeWriter employeeWriter) throws InterruptedException
+    private static void handleDeleteEmployee(Scanner userInput, EmployeeReader employeeReader, EmployeeWriter employeeWriter) throws InterruptedException
     {
         System.out.println("Enter the ID number of the employee to find");
         if(userInput.hasNextInt())
@@ -387,7 +457,7 @@ public class PayrollApp {
     }
 
     //Analytics Helper Methods
-    public static void handleLoadAnalytics(Scanner userInput)
+    private static void handleLoadAnalytics(Scanner userInput)
     {
         System.out.println("Enter the path of the file containing the employee records");
         String filePath = userInput.next();
@@ -395,7 +465,7 @@ public class PayrollApp {
         System.out.println(Visuals.GREEN + "Employee records loaded without errors." + Visuals.RESET);
     }
 
-    public static void handleEmployeeAnalytics(EmployeeReader reader) throws InterruptedException
+    private static void handleEmployeeAnalytics(EmployeeReader reader) throws InterruptedException
     {
         System.out.println("Computing employee analytics...");
 
@@ -411,37 +481,62 @@ public class PayrollApp {
         System.out.printf("Total count of Commission Pay Employees: %d (%.2f%%)\n", countOfCommissionPayEmployees, ((double) countOfCommissionPayEmployees / (double) countOfEmployees)*100);
         System.out.printf("Lowest hourly wage Paid: %s\n", (lowestPaidEmployee != null ? String.format("€%.2f", lowestPaidEmployee.getHourlyRate()) : Visuals.YELLOW + "Not found" + Visuals.RESET));
         System.out.printf("Highest hourly wage Paid: %s\n", (highestPaidEmployee != null ? String.format("€%.2f", highestPaidEmployee.getHourlyRate()) : Visuals.YELLOW + "Not found" + Visuals.RESET));
-        System.out.println("\n------------------------------------");
+        System.out.println("------------------------------------");
         Thread.sleep(2000);
     }
 
-    public static void handleRecordCompanyIncome(Scanner userInput) throws InterruptedException
+    private static void handleCashFlowDetails() throws InterruptedException
     {
-        System.out.printf("Current company income: €%.2f%n", Analytics.getCompanyIncome());
-        System.out.println("Enter the amount to record as income (without commas):");
-        System.out.print("€");
-        if(userInput.hasNextDouble())
+        System.out.println("Computing cash flow analytics...");
+
+        BigDecimal moneyIn = Analytics.getCompanyIncome();
+        BigDecimal moneyOut = Analytics.getCompanyPayments();
+        Thread.sleep(1000);
+        System.out.println("------------------------------------");
+        System.out.printf("Total cash in: €%s%n", Visuals.currencyFormat(moneyIn));
+        System.out.printf("Total cash out: €%s%n", Visuals.currencyFormat(moneyOut));
+        System.out.printf("Company cash balance: €%s%n", Visuals.currencyFormat(moneyIn.subtract(moneyOut)));
+        System.out.println("\nCurrent financial status: " + (moneyIn.compareTo(moneyOut) >= 0 ? Visuals.GREEN + "SURPLUS" : Visuals.RED + "DEFICIT") + Visuals.RESET);
+        System.out.println("------------------------------------");
+        Thread.sleep(2000);
+
+    }
+
+    //User Input Helper Methods
+    private static Integer handleIntegerUserInput(Scanner userInput, String welcomeMessage, String errorMessage)
+    {
+        Number decimal = handleDecimalUserInput(userInput,welcomeMessage,errorMessage);
+        if(decimal != null)
         {
-            double income = userInput.nextDouble();
-            System.out.println("Proposed change: " + Analytics.getCompanyIncome() + " -> " + (Analytics.getCompanyIncome() + income));
-            System.out.println("\n" + CONFIRM_EMPLOYEE_UPDATE);
-            String confirmation = userInput.next();
-            if(confirmation.equals("yes") || confirmation.equals("y"))
-            {
-                Analytics.addCompanyIncome(income);
-                System.out.println(Visuals.GREEN + "\nSuccessfully updated company income" + Visuals.RESET);
-                System.out.printf("Current company income: €%.2f%n", Analytics.getCompanyIncome());
-                Thread.sleep(2000);
-            }
-            else
-            {
-                System.out.printf(ACTION_CANCELLED, "Income has not been updated");
-            }
+            return decimal.intValue();
         }
         else
         {
-            System.out.printf(INVALID_INPUT_ERROR, "Action cancelled.");
+            return null;
         }
+    }
+    private static BigDecimal handleDecimalUserInput(Scanner userInput, String welcomeMessage, String errorMessage)
+    {
+        boolean isDecimalSupplied = false;
+        BigDecimal userDecimal = null;
+        while(!isDecimalSupplied)
+        {
+            System.out.print(welcomeMessage);
+            String userString = userInput.nextLine().trim();
+            if(!userString.equalsIgnoreCase("exit")) {
+                try {
+                    userDecimal = new BigDecimal(userString);
+                    isDecimalSupplied = true;
+                } catch (NumberFormatException e) {
+                    System.out.println(errorMessage);
+                }
+            }
+            else
+            {
+                return null;
+            }
+        }
+        return userDecimal;
     }
 
 
@@ -460,7 +555,7 @@ public class PayrollApp {
             System.out.println(Visuals.RED + "Error: Could not automatically load employees\n" + Visuals.ITALIC + "\nYou can still try loading employees manually by pressing '1' in the Normal Operation menu." + Visuals.RESET);
         }
         Analytics.loadAnalytics();
-        if(Analytics.getData().isEmpty())
+        if(Analytics.isDataEmpty())
         {
             System.out.println(Visuals.RED + "Error: Could not automatically load analytics records\n" + Visuals.ITALIC + "\nYou can still try loading analytics records manually by pressing '1' in the Analytics menu." + Visuals.RESET);
         }
@@ -480,6 +575,7 @@ public class PayrollApp {
                     String choice = userInput.next();
                     if (choice.equals("yes") || choice.equals("y")) {
                         employeeWriter.writeEmployees(employeeReader);
+                        Analytics.writeAnalyticsData();
                     } else if (!choice.equals("no") && !choice.equals("n"))
                     {
                         exit = false;
@@ -505,7 +601,7 @@ public class PayrollApp {
                     4: Developer Mode
                     
                     Type "exit" to exit the program""");
-        String userChoice = userInput.next().trim();
+        String userChoice = userInput.nextLine().trim();
         switch(userChoice) {
             case "1" : normalOperation(userInput, employeeReader, employeeWriter);
             break;
@@ -531,9 +627,10 @@ public class PayrollApp {
                     1: Manually load employees from file
                     2: Search for an employee by ID
                     3: Pay an employee
-                    4: Save changes
+                    4: Record company income
+                    5: Save changes
                     0: Return to previous menu""");
-            String userChoice = userInput.next().trim();
+            String userChoice = userInput.nextLine().trim();
             switch (userChoice) {
                 case "1": {
                     try {
@@ -561,9 +658,22 @@ public class PayrollApp {
                     }
                 }
                 break;
-                case "4": {
+                case "4":
+                {
+                    try
+                    {
+                        handleRecordCompanyIncome(userInput);
+                    } catch (Exception e)
+                    {
+                        System.out.println(Visuals.RED + "Error: " + COULD_NOT_RUN_FUNCTION_ERROR + Visuals.ITALIC + e.getMessage() + Visuals.RESET);
+                    }
+
+                }
+                break;
+                case "5": {
                     try {
                         employeeWriter.writeEmployees(employeeReader);
+                        Analytics.writeAnalyticsData();
                         System.out.println(Visuals.GREEN + "Employee records saved without errors." + Visuals.RESET);
                     } catch (Exception e) {
                         System.out.println(Visuals.RED + "Error: " + COULD_NOT_RUN_FUNCTION_ERROR + Visuals.ITALIC + e.getMessage() + Visuals.RESET);
@@ -594,9 +704,8 @@ public class PayrollApp {
                             1: Manually load analytics from file
                             2: View company cash flow details
                             3: View cumulative employee details
-                            4: Record company income
-                            5: Manually recalculate analytics
-                            6: Save analytics data
+                            4: Manually recalculate analytics
+                            5: Save analytics data
                             0: Return to previous menu""");
 
             String userChoice = userInput.next().trim();
@@ -608,6 +717,11 @@ public class PayrollApp {
                         handleLoadAnalytics(userInput);
                     }
                     break;
+                    case "2":
+                    {
+                        handleCashFlowDetails();
+                    }
+                    break;
                     case "3":
                     {
                         handleEmployeeAnalytics(employeeReader);
@@ -615,16 +729,11 @@ public class PayrollApp {
                     break;
                     case "4":
                     {
-                        handleRecordCompanyIncome(userInput);
-                    }
-                    break;
-                    case "5":
-                    {
                         Analytics.recalculateAnalytics(employeeReader);
                         System.out.println(Visuals.GREEN + "Analytics data recalculated without errors" + Visuals.RESET);
                     }
                     break;
-                    case "6":
+                    case "5":
                     {
                         try {
                             Analytics.writeAnalyticsData();
