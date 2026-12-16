@@ -88,7 +88,7 @@ public class EmployeeReader
             {
                 case "BasePayEmployee":
                 {
-                    employee = new BasePayEmployee(data[1], data[2], Integer.parseInt(data[3]), Integer.parseInt(data[4]), new BigDecimal(data[5]), new BigDecimal(data[6]), this);
+                    employee = new BasePayEmployee(data[1], data[2], Integer.parseInt(data[3]), Integer.parseInt(data[4]), new BigDecimal(data[6]), new BigDecimal(data[5]), this);
                 }
                 break;
                 case "CommissionPayEmployee":
